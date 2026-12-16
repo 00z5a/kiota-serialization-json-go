@@ -727,7 +727,9 @@ func (w *JsonSerializationWriter) WriteCollectionOfInt8Values(key string, collec
 
 // GetSerializedContent returns the resulting byte array from the serialization writer.
 func (w *JsonSerializationWriter) GetSerializedContent() ([]byte, error) {
-	trimmed := w.getWriter().Bytes()
+	// Trim a copy: removing separators in place would shift bytes inside the writer's
+	// buffer and corrupt any later read.
+	trimmed := append([]byte{}, w.getWriter().Bytes()...)
 	buffLen := len(trimmed)
 
 	for i := len(w.separatorIndices) - 1; i >= 0; i-- {
@@ -740,10 +742,7 @@ func (w *JsonSerializationWriter) GetSerializedContent() ([]byte, error) {
 		}
 	}
 
-	trimmedCopy := make([]byte, len(trimmed))
-	copy(trimmedCopy, trimmed)
-
-	return trimmedCopy, nil
+	return trimmed, nil
 }
 
 // WriteAnyValue an unknown value as a parameter.

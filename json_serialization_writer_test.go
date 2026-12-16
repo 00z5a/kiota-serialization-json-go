@@ -756,3 +756,19 @@ func TestWriteAdditionalDataReturnsErrorWhenOtherKeysSucceed(t *testing.T) {
 		assert.Error(t, err)
 	}
 }
+
+func TestGetSerializedContentCanBeReadMoreThanOnce(t *testing.T) {
+	serializer := NewJsonSerializationWriter()
+	defer func() { assert.NoError(t, serializer.Close()) }()
+	value := "value"
+	// an array followed by another property leaves a separator that has to be trimmed
+	assert.NoError(t, serializer.WriteCollectionOfStringValues("list", []string{value}))
+	assert.NoError(t, serializer.WriteStringValue("name", &value))
+
+	first, err := serializer.GetSerializedContent()
+	assert.NoError(t, err)
+	second, err := serializer.GetSerializedContent()
+	assert.NoError(t, err)
+
+	assert.Equal(t, string(first), string(second))
+}
