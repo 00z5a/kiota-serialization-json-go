@@ -727,23 +727,27 @@ func (w *JsonSerializationWriter) WriteCollectionOfInt8Values(key string, collec
 
 // GetSerializedContent returns the resulting byte array from the serialization writer.
 func (w *JsonSerializationWriter) GetSerializedContent() ([]byte, error) {
-	trimmed := w.getWriter().Bytes()
-	buffLen := len(trimmed)
+	content := w.getWriter().Bytes()
+
+	// Fill the result from the end, so every byte is copied once and the next
+	// byte that was kept is known when deciding whether a separator is trailing.
+	result := make([]byte, len(content))
+	start := len(result)
+	end := len(content)
 
 	for i := len(w.separatorIndices) - 1; i >= 0; i-- {
 		idx := w.separatorIndices[i]
 
-		if idx == buffLen-1 {
-			trimmed = trimmed[:idx]
-		} else if trimmed[idx+1] == byte(']') || trimmed[idx+1] == byte('}') {
-			trimmed = append(trimmed[:idx], trimmed[idx+1:]...)
+		start -= copy(result[start-(end-idx-1):], content[idx+1:end])
+		end = idx
+		if start < len(result) && result[start] != ']' && result[start] != '}' {
+			start--
+			result[start] = ','
 		}
 	}
+	start -= copy(result[start-end:], content[:end])
 
-	trimmedCopy := make([]byte, len(trimmed))
-	copy(trimmedCopy, trimmed)
-
-	return trimmedCopy, nil
+	return result[start:], nil
 }
 
 // WriteAnyValue an unknown value as a parameter.

@@ -756,3 +756,48 @@ func TestWriteAdditionalDataReturnsErrorWhenOtherKeysSucceed(t *testing.T) {
 		assert.Error(t, err)
 	}
 }
+
+func writeEntities(tb testing.TB, serializer *JsonSerializationWriter, count int) {
+	id, location := "48d31887-5fad-4d73-a9f5-3c356e68a038", "Montreal"
+	entities := make([]absser.Parsable, count)
+	for i := range entities {
+		entity := internal.NewTestEntity()
+		entity.SetId(&id)
+		entity.SetOfficeLocation(&location)
+		entities[i] = entity
+	}
+	require.NoError(tb, serializer.WriteCollectionOfObjectValues("", entities))
+}
+
+func TestGetSerializedContentCanBeCalledTwice(t *testing.T) {
+	serializer := NewJsonSerializationWriter()
+	defer serializer.Close()
+	writeEntities(t, serializer, 3)
+
+	first, err := serializer.GetSerializedContent()
+	require.NoError(t, err)
+	entity := `{"id":"48d31887-5fad-4d73-a9f5-3c356e68a038","officeLocation":"Montreal"}`
+	assert.JSONEq(t, "["+entity+","+entity+","+entity+"]", string(first))
+
+	second, err := serializer.GetSerializedContent()
+	require.NoError(t, err)
+	assert.Equal(t, string(first), string(second))
+}
+
+func BenchmarkSerializeCollection(b *testing.B) {
+	for _, count := range []int{1, 100, 10000} {
+		b.Run(fmt.Sprintf("objects=%d", count), func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				serializer := NewJsonSerializationWriter()
+				writeEntities(b, serializer, count)
+				content, err := serializer.GetSerializedContent()
+				if err != nil {
+					b.Fatal(err)
+				}
+				b.SetBytes(int64(len(content)))
+				serializer.Close()
+			}
+		})
+	}
+}
